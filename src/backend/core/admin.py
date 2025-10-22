@@ -5,6 +5,8 @@ from django.contrib import admin
 from django.contrib.auth import admin as auth_admin
 from django.utils.translation import gettext_lazy as _
 
+from core.recording.event import notification
+
 from . import models
 
 
@@ -121,6 +123,17 @@ class RecordingAccessInline(admin.TabularInline):
     extra = 0
 
 
+@admin.action(description=_("Resend notification to external service"))
+def resend_notification(modeladmin, request, queryset):  # pylint: disable=unused-argument
+    """Resend notification to external service for selected recordings."""
+
+    for recording in queryset:
+        if recording.is_expired:
+            continue
+
+        notification.NotificationService().notify_external_services(recording)
+
+
 @admin.register(models.Recording)
 class RecordingAdmin(admin.ModelAdmin):
     """Recording admin interface declaration."""
@@ -130,6 +143,7 @@ class RecordingAdmin(admin.ModelAdmin):
     list_display = ("id", "status", "room", "get_owner", "created_at", "worker_id")
     list_filter = ["status", "room", "created_at"]
     readonly_fields = ["id", "created_at", "updated_at"]
+    actions = [resend_notification]
 
     def get_queryset(self, request):
         """Optimize queries by prefetching related access and user data to avoid N+1 queries."""
